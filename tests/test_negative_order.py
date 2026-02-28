@@ -1,11 +1,13 @@
 import pytest
+import allure
+from selenium.common.exceptions import TimeoutException
 from pages.main_page import MainPage
 from pages.order_page import OrderPage
 from locators.order_locators import OrderLocators
-import time
 
-# негативные данные
-negative_data = [
+@allure.title("Проверка негативного сценария оформления заказа") # заголовок для отчета allure
+class TestNegativeOrder:
+    negative_data = [
     # имя: латиница, цифры, знаки, короткое (<2), длинное (>15)
     ("name", "Romeo", "Ожидаем ошибку для латиницы в имени"),
     ("name", "М3тр", "Ожидаем ошибку для цифр в имени"),
@@ -28,12 +30,11 @@ negative_data = [
     ("phone", "+78800555355555555", "Ожидаем ошибку для длинного телефона"),
     ("phone", "+7aбобусaaaa", "Ожидаем ошибку для не-цифр в телефоне"),
 ]
-
-class TestNegativeOrder:
     @pytest.mark.parametrize("field, invalid_value, description", negative_data)
+    @allure.title("Негативный ввод: {description}")
     def test_invalid_input(self, driver, field, invalid_value, description):
         main_page = MainPage(driver)
-        main_page.click_order_button("top")
+        main_page.click_order_top()
         order_page = OrderPage(driver)
         
         # валидный набор данных
@@ -66,9 +67,8 @@ class TestNegativeOrder:
             phone = invalid_value
         metro = data["metro"]
         
-        order_page.fill_personal_data(name, surname, address, metro, phone)
-        order_page.click_next()
-        time.sleep(1)
+        order_page.fill_personal_data(name, surname, address, metro, phone) # заполняем форму заказа с одним невалидным полем
+        order_page.click_next() # кликаем "Далее" и ожидаем ошибку, не переходя на второй шаг оформления заказа
         
         # проверка ошибки
         if field == "name":
@@ -80,5 +80,6 @@ class TestNegativeOrder:
         elif field == "phone":
             assert order_page.is_error_visible(OrderLocators.PHONE_ERROR)
         
-        # проверяем, что не перешли на следующий оформления заказа
-        assert not order_page.is_on_rental_page()
+        # проверяем, что не перешли на следующий оформления заказа и остались на главной странице заказа
+        with pytest.raises(TimeoutException, message="Перешли на страницу 'Про аренду', хотя не должны были"):
+            order_page.wait_for_rental_page()
